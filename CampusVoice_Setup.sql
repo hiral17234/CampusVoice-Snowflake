@@ -1,0 +1,229 @@
+
+-- =========================================================
+-- CAMPUSVOICE - COMPLETE SNOWFLAKE SQL SETUP & ANALYTICS
+-- =========================================================
+
+
+-- 1. WAREHOUSE, DATABASE AND SCHEMA
+-- ---------------------------------------------------------
+
+USE WAREHOUSE COMPUTE_WH;
+
+USE DATABASE CAMPUSVOICE_DB;
+
+USE SCHEMA CAMPUS_ISSUES;
+
+
+-- 2. VERIFY SNOWFLAKE CONNECTION
+-- ---------------------------------------------------------
+
+SELECT
+    CURRENT_DATABASE() AS DATABASE_NAME,
+    CURRENT_SCHEMA() AS SCHEMA_NAME,
+    CURRENT_WAREHOUSE() AS WAREHOUSE_NAME,
+    CURRENT_ROLE() AS ACTIVE_ROLE;
+
+
+-- 3. LIST AVAILABLE TABLES
+-- ---------------------------------------------------------
+
+SHOW TABLES IN SCHEMA CAMPUSVOICE_DB.CAMPUS_ISSUES;
+
+
+-- 4. CHECK TABLE STRUCTURE
+-- ---------------------------------------------------------
+
+DESCRIBE TABLE
+CAMPUSVOICE_DB.CAMPUS_ISSUES.CAMPUS_REPORTS;
+
+
+-- 5. VIEW ALL CAMPUS REPORTS
+-- ---------------------------------------------------------
+
+SELECT
+    REPORT_ID,
+    DESCRIPTION,
+    CATEGORY,
+    LOCATION,
+    STATUS,
+    UPVOTES,
+    CREATED_AT
+FROM CAMPUSVOICE_DB.CAMPUS_ISSUES.CAMPUS_REPORTS
+ORDER BY CREATED_AT DESC;
+
+
+-- 6. TOTAL REPORT STATISTICS
+-- ---------------------------------------------------------
+
+SELECT
+    COUNT(*) AS TOTAL_REPORTS,
+    COUNT(DISTINCT REPORT_ID) AS UNIQUE_REPORTS,
+    SUM(COALESCE(UPVOTES, 0)) AS TOTAL_UPVOTES
+FROM CAMPUSVOICE_DB.CAMPUS_ISSUES.CAMPUS_REPORTS;
+
+
+-- 7. CATEGORY-WISE REPORT ANALYSIS
+-- ---------------------------------------------------------
+
+SELECT
+    CATEGORY,
+    COUNT(*) AS TOTAL_REPORTS,
+    SUM(COALESCE(UPVOTES, 0)) AS TOTAL_UPVOTES
+FROM CAMPUSVOICE_DB.CAMPUS_ISSUES.CAMPUS_REPORTS
+GROUP BY CATEGORY
+ORDER BY TOTAL_REPORTS DESC;
+
+
+-- 8. STATUS-WISE REPORT ANALYSIS
+-- ---------------------------------------------------------
+
+SELECT
+    STATUS,
+    COUNT(*) AS TOTAL_REPORTS
+FROM CAMPUSVOICE_DB.CAMPUS_ISSUES.CAMPUS_REPORTS
+GROUP BY STATUS
+ORDER BY TOTAL_REPORTS DESC;
+
+
+-- 9. CAMPUS LOCATION HOTSPOTS
+-- ---------------------------------------------------------
+
+SELECT
+    LOCATION,
+    COUNT(*) AS TOTAL_ISSUES,
+    SUM(COALESCE(UPVOTES, 0)) AS TOTAL_UPVOTES
+FROM CAMPUSVOICE_DB.CAMPUS_ISSUES.CAMPUS_REPORTS
+GROUP BY LOCATION
+ORDER BY TOTAL_ISSUES DESC;
+
+
+-- 10. OPEN AND RESOLVED ISSUE ANALYSIS
+-- ---------------------------------------------------------
+
+SELECT
+    COUNT(*) AS TOTAL_REPORTS,
+
+    COUNT_IF(
+        UPPER(TRIM(STATUS)) = 'RESOLVED'
+    ) AS RESOLVED_REPORTS,
+
+    COUNT_IF(
+        UPPER(TRIM(STATUS)) IN
+        ('PENDING', 'UNDER REVIEW', 'IN PROGRESS', 'REPORTED')
+    ) AS OPEN_REPORTS,
+
+    ROUND(
+        100.0 * COUNT_IF(
+            UPPER(TRIM(STATUS)) = 'RESOLVED'
+        ) / NULLIF(COUNT(*), 0),
+        2
+    ) AS RESOLUTION_RATE_PERCENT
+
+FROM CAMPUSVOICE_DB.CAMPUS_ISSUES.CAMPUS_REPORTS;
+
+
+-- 11. SMART CAMPUS PRIORITY RANKING
+-- ---------------------------------------------------------
+
+SELECT
+    LOCATION,
+
+    COUNT(*) AS TOTAL_REPORTS,
+
+    COUNT_IF(
+        UPPER(TRIM(STATUS)) IN
+        ('PENDING', 'UNDER REVIEW', 'IN PROGRESS', 'REPORTED')
+    ) AS OPEN_REPORTS,
+
+    SUM(COALESCE(UPVOTES, 0)) AS TOTAL_UPVOTES,
+
+    (
+        COUNT_IF(
+            UPPER(TRIM(STATUS)) IN
+            ('PENDING', 'UNDER REVIEW', 'IN PROGRESS', 'REPORTED')
+        ) * 5
+        + SUM(COALESCE(UPVOTES, 0))
+    ) AS PRIORITY_SCORE
+
+FROM CAMPUSVOICE_DB.CAMPUS_ISSUES.CAMPUS_REPORTS
+
+GROUP BY LOCATION
+
+ORDER BY PRIORITY_SCORE DESC;
+
+
+-- 12. CATEGORY-WISE MAINTENANCE PRIORITY
+-- ---------------------------------------------------------
+
+SELECT
+    CATEGORY,
+    LOCATION,
+    COUNT(*) AS TOTAL_REPORTS,
+
+    COUNT_IF(
+        UPPER(TRIM(STATUS)) IN
+        ('PENDING', 'UNDER REVIEW', 'IN PROGRESS', 'REPORTED')
+    ) AS OPEN_REPORTS,
+
+    SUM(COALESCE(UPVOTES, 0)) AS TOTAL_UPVOTES,
+
+    (
+        COUNT_IF(
+            UPPER(TRIM(STATUS)) IN
+            ('PENDING', 'UNDER REVIEW', 'IN PROGRESS', 'REPORTED')
+        ) * 5
+        + SUM(COALESCE(UPVOTES, 0))
+    ) AS PRIORITY_SCORE
+
+FROM CAMPUSVOICE_DB.CAMPUS_ISSUES.CAMPUS_REPORTS
+
+GROUP BY CATEGORY, LOCATION
+
+ORDER BY PRIORITY_SCORE DESC;
+
+
+-- 13. TOP 10 MOST UPVOTED REPORTS
+-- ---------------------------------------------------------
+
+SELECT
+    REPORT_ID,
+    DESCRIPTION,
+    CATEGORY,
+    LOCATION,
+    STATUS,
+    UPVOTES
+FROM CAMPUSVOICE_DB.CAMPUS_ISSUES.CAMPUS_REPORTS
+ORDER BY UPVOTES DESC
+LIMIT 10;
+
+
+-- 14. LATEST CAMPUS REPORTS
+-- ---------------------------------------------------------
+
+SELECT
+    REPORT_ID,
+    DESCRIPTION,
+    CATEGORY,
+    LOCATION,
+    STATUS,
+    CREATED_AT
+FROM CAMPUSVOICE_DB.CAMPUS_ISSUES.CAMPUS_REPORTS
+ORDER BY CREATED_AT DESC
+LIMIT 10;
+
+
+-- 15. FINAL DATA VALIDATION
+-- ---------------------------------------------------------
+
+SELECT
+    STATUS,
+    COUNT(*) AS REPORT_COUNT,
+    SUM(COALESCE(UPVOTES, 0)) AS TOTAL_UPVOTES
+FROM CAMPUSVOICE_DB.CAMPUS_ISSUES.CAMPUS_REPORTS
+GROUP BY STATUS
+ORDER BY REPORT_COUNT DESC;
+
+
+-- =========================================================
+-- END OF CAMPUSVOICE SQL ANALYTICS
+-- =========================================================
